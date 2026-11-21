@@ -485,7 +485,7 @@ pub fn glob(pattern: &str, text: &str) -> bool {
     pi == p.len()
 }
 
-/// Tool groups accepted by `--lean-deny`, as deny patterns.
+/// Tool groups accepted by `--trim-deny`, as deny patterns.
 pub const GROUPS: &[(&str, &[&str])] = &[
     (
         "orchestration",

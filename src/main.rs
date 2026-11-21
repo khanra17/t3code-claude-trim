@@ -1,4 +1,4 @@
-//! claude-lean: a pass-through wrapper for claude.exe, used as T3 Code's Claude
+//! t3code-claude-trim: a pass-through wrapper for claude.exe, used as T3 Code's Claude
 //! binary path.
 //!
 //! T3 Code hands its extra instructions to the Agent SDK as
@@ -17,19 +17,19 @@
 //!   the working directory's .claude/settings.json and .claude/settings.local.json,
 //!   plus `disableWorkflows` (Workflow) and `disableArtifact` (Artifact*);
 //! - `--disallowedTools` arguments the caller already passes;
-//! - `--lean-deny <groups or patterns>` and $CLAUDE_LEAN_DENY, comma-separated.
+//! - `--trim-deny <groups or patterns>` and $T3TRIM_DENY, comma-separated.
 //!   These are consumed here and also passed on as `--disallowedTools`, so the
 //!   tools themselves are removed too. Groups: see filter::GROUPS.
 //!
 //! Other options (consumed, never passed to claude):
-//! - `--lean-off` or CLAUDE_LEAN_DISABLE=1: pass everything through unchanged
-//! - `--lean-preview <file>`: print <file> filtered with the current policy, and
+//! - `--trim-off` or T3TRIM_DISABLE=1: pass everything through unchanged
+//! - `--trim-preview <file>`: print <file> filtered with the current policy, and
 //!   what was removed, without starting claude
-//! - `--lean-help`: list the options and groups
+//! - `--trim-help`: list the options and groups
 //!
 //! Environment:
-//! - CLAUDE_LEAN_TARGET: the real Claude Code binary (default: ~/.local/bin/claude[.exe])
-//! - CLAUDE_LEAN_LOG: append what each session's rewrite removed to this file
+//! - T3TRIM_TARGET: the real Claude Code binary (default: ~/.local/bin/claude[.exe])
+//! - T3TRIM_LOG: append what each session's rewrite removed to this file
 
 mod filter;
 
@@ -48,7 +48,7 @@ const SCAN_LINES: usize = 8;
 
 struct Options {
     passthrough: Vec<OsString>,
-    lean_deny: Vec<String>,
+    trim_deny: Vec<String>,
     preview: Option<PathBuf>,
     off: bool,
     help: bool,
@@ -63,7 +63,7 @@ fn main() {
     let caller_denied = disallowed_args(&opts.passthrough);
     let mut patterns = settings_patterns();
     patterns.extend(caller_denied);
-    patterns.extend(opts.lean_deny.iter().cloned());
+    patterns.extend(opts.trim_deny.iter().cloned());
     let policy = Policy::new(filter::dedup(patterns));
 
     if let Some(path) = opts.preview {
@@ -72,14 +72,14 @@ fn main() {
     }
 
     let mut args = opts.passthrough;
-    if !opts.lean_deny.is_empty() {
+    if !opts.trim_deny.is_empty() {
         // `=` keeps the variadic flag from swallowing whatever argument follows.
         let mut flag = OsString::from("--disallowedTools=");
-        flag.push(opts.lean_deny.join(","));
+        flag.push(opts.trim_deny.join(","));
         args.insert(0, flag);
     }
 
-    let target = env::var_os("CLAUDE_LEAN_TARGET").map_or_else(default_target, PathBuf::from);
+    let target = env::var_os("T3TRIM_TARGET").map_or_else(default_target, PathBuf::from);
 
     #[cfg(windows)]
     kill_children_with_me();
@@ -93,7 +93,10 @@ fn main() {
     {
         Ok(child) => child,
         Err(err) => {
-            eprintln!("claude-lean: cannot start {}: {err}", target.display());
+            eprintln!(
+                "t3code-claude-trim: cannot start {}: {err}",
+                target.display()
+            );
             exit(127);
         }
     };
@@ -115,36 +118,36 @@ fn main() {
 fn parse_args() -> Options {
     let mut opts = Options {
         passthrough: Vec::new(),
-        lean_deny: Vec::new(),
+        trim_deny: Vec::new(),
         preview: None,
-        off: env::var_os("CLAUDE_LEAN_DISABLE").is_some_and(|v| v == "1"),
+        off: env::var_os("T3TRIM_DISABLE").is_some_and(|v| v == "1"),
         help: false,
     };
-    if let Some(v) = env::var_os("CLAUDE_LEAN_DENY") {
-        add_deny(&mut opts.lean_deny, &v.to_string_lossy());
+    if let Some(v) = env::var_os("T3TRIM_DENY") {
+        add_deny(&mut opts.trim_deny, &v.to_string_lossy());
     }
     let mut it = env::args_os().skip(1);
     while let Some(arg) = it.next() {
         let s = arg.to_string_lossy();
-        if s == "--lean-deny" {
+        if s == "--trim-deny" {
             if let Some(v) = it.next() {
-                add_deny(&mut opts.lean_deny, &v.to_string_lossy());
+                add_deny(&mut opts.trim_deny, &v.to_string_lossy());
             }
-        } else if let Some(v) = s.strip_prefix("--lean-deny=") {
-            add_deny(&mut opts.lean_deny, v);
-        } else if s == "--lean-preview" {
+        } else if let Some(v) = s.strip_prefix("--trim-deny=") {
+            add_deny(&mut opts.trim_deny, v);
+        } else if s == "--trim-preview" {
             opts.preview = it.next().map(PathBuf::from);
-        } else if let Some(v) = s.strip_prefix("--lean-preview=") {
+        } else if let Some(v) = s.strip_prefix("--trim-preview=") {
             opts.preview = Some(PathBuf::from(v));
-        } else if s == "--lean-off" {
+        } else if s == "--trim-off" {
             opts.off = true;
-        } else if s == "--lean-help" {
+        } else if s == "--trim-help" {
             opts.help = true;
         } else {
             opts.passthrough.push(arg);
         }
     }
-    opts.lean_deny = filter::dedup(std::mem::take(&mut opts.lean_deny));
+    opts.trim_deny = filter::dedup(std::mem::take(&mut opts.trim_deny));
     opts
 }
 
@@ -219,16 +222,16 @@ fn default_target() -> PathBuf {
 
 fn print_help() {
     println!(
-        "claude-lean {}: runs Claude Code and removes T3 Code's instructions for denied tools
+        "t3code-claude-trim {}: runs Claude Code and removes T3 Code's instructions for denied tools
 
 Options (all other arguments go to Claude Code):
-  --lean-deny <list>     comma-separated groups, T3 tool names or deny patterns to remove
-  --lean-preview <file>  print <file> as it would be filtered, then exit
-  --lean-off             pass everything through unchanged
-  --lean-help            show this help
+  --trim-deny <list>     comma-separated groups, T3 tool names or deny patterns to remove
+  --trim-preview <file>  print <file> as it would be filtered, then exit
+  --trim-off             pass everything through unchanged
+  --trim-help            show this help
 
-Environment: CLAUDE_LEAN_TARGET (Claude Code binary), CLAUDE_LEAN_DENY, CLAUDE_LEAN_LOG,
-CLAUDE_LEAN_DISABLE=1
+Environment: T3TRIM_TARGET (Claude Code binary), T3TRIM_DENY, T3TRIM_LOG,
+T3TRIM_DISABLE=1
 
 Groups:",
         env!("CARGO_PKG_VERSION")
@@ -279,7 +282,7 @@ fn preview(policy: &Policy, path: &Path) {
     let text = match fs::read_to_string(path) {
         Ok(t) => t,
         Err(err) => {
-            eprintln!("claude-lean: cannot read {}: {err}", path.display());
+            eprintln!("t3code-claude-trim: cannot read {}: {err}", path.display());
             exit(2);
         }
     };
@@ -349,12 +352,12 @@ fn rewrite_initialize(policy: &Policy, line: &[u8]) -> Option<Vec<u8>> {
     let Some(append) = request.get("appendSystemPrompt").and_then(|v| v.as_str()) else {
         return Some(line.to_vec());
     };
-    let (lean, dropped) = filter::filter(policy, append);
+    let (trimmed, dropped) = filter::filter(policy, append);
     if dropped.is_empty() {
         return Some(line.to_vec());
     }
-    log(append.len(), lean.len(), &dropped);
-    request["appendSystemPrompt"] = serde_json::Value::String(lean);
+    log(append.len(), trimmed.len(), &dropped);
+    request["appendSystemPrompt"] = serde_json::Value::String(trimmed);
     let mut bytes = serde_json::to_vec(&msg).ok()?;
     if line.ends_with(b"\r\n") {
         bytes.extend_from_slice(b"\r\n");
@@ -365,7 +368,7 @@ fn rewrite_initialize(policy: &Policy, line: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn log(before: usize, after: usize, dropped: &[String]) {
-    let Some(path) = env::var_os("CLAUDE_LEAN_LOG") else {
+    let Some(path) = env::var_os("T3TRIM_LOG") else {
         return;
     };
     if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {

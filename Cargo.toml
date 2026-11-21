@@ -1,10 +1,10 @@
 [package]
-name = "claude-lean"
+name = "t3code-claude-trim"
 version = "0.1.0"
 edition = "2021"
-description = "Runs Claude Code for T3 Code and removes the tools and prompt instructions you do not use"
+description = "Claude Code wrapper for T3 Code that removes the T3 tools you don't use and their system prompt instructions"
 license = "MIT"
-repository = "https://github.com/khanra17/claude-lean"
+repository = "https://github.com/khanra17/t3code-claude-trim"
 readme = "README.md"
 keywords = ["claude", "claude-code", "t3code", "system-prompt"]
 categories = ["command-line-utilities"]

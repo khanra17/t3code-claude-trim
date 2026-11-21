@@ -3,14 +3,6 @@
 version = 4
 
 [[package]]
-name = "claude-lean"
-version = "0.1.0"
-dependencies = [
- "serde_json",
- "windows-sys",
-]
-
-[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -91,6 +83,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "t3code-claude-trim"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "windows-sys",
 ]
 
 [[package]]

@@ -49,13 +49,13 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           [[ "$GITHUB_REF_TYPE" == tag ]] || version="dev"
-          name="claude-lean-$version-${{ matrix.target }}"
+          name="t3code-claude-trim-$version-${{ matrix.target }}"
           mkdir "$name"
           if [[ "$RUNNER_OS" == Windows ]]; then
-            cp "target/${{ matrix.target }}/release/claude-lean.exe" README.md LICENSE "$name/"
+            cp "target/${{ matrix.target }}/release/t3code-claude-trim.exe" README.md LICENSE "$name/"
             7z a -tzip "$name.zip" "$name" > /dev/null
           else
-            cp "target/${{ matrix.target }}/release/claude-lean" README.md LICENSE "$name/"
+            cp "target/${{ matrix.target }}/release/t3code-claude-trim" README.md LICENSE "$name/"
             tar czf "$name.tar.gz" "$name"
           fi
 
@@ -63,8 +63,8 @@ jobs:
         with:
           name: ${{ matrix.target }}
           path: |
-            claude-lean-*.zip
-            claude-lean-*.tar.gz
+            t3code-claude-trim-*.zip
+            t3code-claude-trim-*.tar.gz
           if-no-files-found: error
 
   release:

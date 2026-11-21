@@ -1,0 +1,28 @@
+[package]
+name = "claude-lean"
+version = "0.1.0"
+edition = "2021"
+description = "Runs Claude Code for T3 Code and removes the tools and prompt instructions you do not use"
+license = "MIT"
+repository = "https://github.com/khanra17/claude-lean"
+readme = "README.md"
+keywords = ["claude", "claude-code", "t3code", "system-prompt"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

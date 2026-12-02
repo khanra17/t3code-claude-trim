@@ -24,10 +24,10 @@ Tested on Windows. The Linux and macOS builds pass the same tests but haven't be
 | Group | Removes |
 | --- | --- |
 | `orchestration` | `delegate_task`, `task_*`, `orchestrator_capabilities` |
-| `threads` | `t3_thread_*`, `create_threads`, `t3_queue`, `t3_workflow_*` |
+| `threads` | `t3_thread_*`, `create_threads`, `t3_queue`, `t3_submit_output`, `t3_workflow*` |
 | `projects` | `t3_project_*` |
 | `theme` | `t3_theme_*` |
-| `environment` | `t3_environment_*` |
+| `environment` | `t3_environment_*`, `t3_mcp_server_update`, `t3_mcp_servers_read` |
 | `worktrees` | `t3_worktree_*` |
 | `devices` | `device_*` |
 | `schedule` | scheduled task tools |
@@ -35,13 +35,16 @@ Tested on Windows. The Linux and macOS builds pass the same tests but haven't be
 | `pull-requests` | pull request tools |
 | `issues` | issue tools |
 | `ci` | `ci_logs`, `ci_rerun` |
-| `attachments` | `t3_attachment_*` |
+| `attachments` | `t3_attachment_*`, `t3_thread_send_attachments` |
 | `pending` | `t3_pending_request` |
 | `preview` | `preview_*`, `t3_preview_*` |
 | `html` | `html_preview`, `html_render` |
 | `background-wait` | `t3_background_wait` |
 | `send-to-user` | `send_to_user` |
+| `feedback` | `t3_feedback` |
 | `t3` | every T3 tool |
+
+A tool belongs to the group of the feature it serves. The MCP server tools are in `environment` and `t3_thread_send_attachments` is in `attachments`, because T3 ships them in those toolkits.
 
 `--trim-deny` also takes single T3 tool names, such as `link_issue`, and Claude Code deny patterns, such as `mcp__t3-code__*issue*`. Run `t3code-claude-trim --trim-help` to see the exact patterns behind each group.
 

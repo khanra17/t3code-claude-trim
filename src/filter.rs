@@ -88,10 +88,11 @@ const TOPICS: &[(&[&str], &[&str])] = &[
 
 const T3_PREFIX: &str = "mcp__t3-code__";
 
-/// T3 Code's tools as of 0.1.12 nightly. Only used to tell a tool name such as
+/// T3 Code's tools as of 0.1.14 nightly. Used to tell a tool name such as
 /// `link_issue` from other snake_case words such as `run_in_background`; names
 /// starting with `t3_`, and names a specific deny pattern matches, count too,
-/// so tools added later are still recognised.
+/// so tools added later are still recognised. A test checks that every tool
+/// here belongs to a group.
 const T3_TOOLS: &[&str] = &[
     "ci_logs",
     "ci_rerun",
@@ -140,6 +141,49 @@ const T3_TOOLS: &[&str] = &[
     "schedule_task",
     "send_to_user",
     "set_issue_state",
+    "t3_attachment_discard",
+    "t3_attachment_prepare_upload",
+    "t3_background_wait",
+    "t3_environment_link",
+    "t3_environment_links",
+    "t3_environment_preferences_update",
+    "t3_environment_read",
+    "t3_environment_unlink",
+    "t3_feedback",
+    "t3_mcp_server_update",
+    "t3_mcp_servers_read",
+    "t3_pending_request",
+    "t3_preview_close",
+    "t3_preview_list",
+    "t3_project_clone",
+    "t3_project_create",
+    "t3_project_delete",
+    "t3_project_list",
+    "t3_project_read",
+    "t3_project_update",
+    "t3_queue",
+    "t3_submit_output",
+    "t3_theme_read",
+    "t3_theme_set",
+    "t3_thread_configure",
+    "t3_thread_handoff",
+    "t3_thread_import",
+    "t3_thread_interrupt",
+    "t3_thread_launch",
+    "t3_thread_list",
+    "t3_thread_organize",
+    "t3_thread_read",
+    "t3_thread_search",
+    "t3_thread_send",
+    "t3_thread_send_attachments",
+    "t3_thread_transfer",
+    "t3_thread_update",
+    "t3_thread_wait",
+    "t3_workflow",
+    "t3_workflow_stop",
+    "t3_worktree_handoff",
+    "t3_worktree_list",
+    "t3_worktree_status",
     "task_cancel",
     "task_status",
     "unlink_issue",
@@ -485,7 +529,10 @@ pub fn glob(pattern: &str, text: &str) -> bool {
     pi == p.len()
 }
 
-/// Tool groups accepted by `--trim-deny`, as deny patterns.
+/// Tool groups accepted by `--trim-deny`, as deny patterns. Each group is a
+/// feature that is turned off as a whole. `environment` includes the MCP server
+/// tools because T3 ships them in its environment toolkit, and `attachments`
+/// includes `t3_thread_send_attachments` for the same reason.
 pub const GROUPS: &[(&str, &[&str])] = &[
     (
         "orchestration",
@@ -501,12 +548,19 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "mcp__t3-code__t3_thread_*",
             "mcp__t3-code__create_threads",
             "mcp__t3-code__t3_queue",
-            "mcp__t3-code__t3_workflow_*",
+            "mcp__t3-code__t3_submit_output",
+            "mcp__t3-code__t3_workflow*",
         ],
     ),
     ("projects", &["mcp__t3-code__t3_project_*"]),
     ("theme", &["mcp__t3-code__t3_theme_*"]),
-    ("environment", &["mcp__t3-code__t3_environment_*"]),
+    (
+        "environment",
+        &[
+            "mcp__t3-code__t3_environment_*",
+            "mcp__t3-code__t3_mcp_server*",
+        ],
+    ),
     ("worktrees", &["mcp__t3-code__t3_worktree_*"]),
     ("devices", &["mcp__t3-code__device_*"]),
     ("schedule", &["mcp__t3-code__*schedule*"]),
@@ -514,7 +568,13 @@ pub const GROUPS: &[(&str, &[&str])] = &[
     ("pull-requests", &["mcp__t3-code__*pull_request*"]),
     ("issues", &["mcp__t3-code__*issue*"]),
     ("ci", &["mcp__t3-code__ci_*"]),
-    ("attachments", &["mcp__t3-code__t3_attachment_*"]),
+    (
+        "attachments",
+        &[
+            "mcp__t3-code__t3_attachment_*",
+            "mcp__t3-code__t3_thread_send_attachments",
+        ],
+    ),
     ("pending", &["mcp__t3-code__t3_pending_request"]),
     (
         "preview",
@@ -523,6 +583,7 @@ pub const GROUPS: &[(&str, &[&str])] = &[
     ("html", &["mcp__t3-code__html_*"]),
     ("background-wait", &["mcp__t3-code__t3_background_wait"]),
     ("send-to-user", &["mcp__t3-code__send_to_user"]),
+    ("feedback", &["mcp__t3-code__t3_feedback"]),
     ("t3", &["mcp__t3-code__*"]),
 ];
 
@@ -548,53 +609,67 @@ pub fn dedup(items: Vec<String>) -> Vec<String> {
 mod tests {
     use super::*;
 
-    /// T3 Code 0.1.12 nightly's real append text, from a captured request.
+    /// T3 Code 0.1.14 nightly's append text, from a captured request.
     const T3: &str = include_str!("../tests/t3-append.txt");
 
-    /// The deny list in ~/.claude/settings.json, plus disableWorkflows.
+    /// The same text with the parts T3 adds only in some sessions: the agent
+    /// feedback line, the folder list of a multi-folder project and the device
+    /// section. Put together the way T3 0.1.14 builds the append.
+    const T3_OPTIONAL: &str = include_str!("../tests/t3-append-optional.txt");
+
+    /// The groups in a typical setup: every T3 feature except previews, HTML
+    /// views, background waits, `send_to_user` and feedback.
+    const USER_GROUPS: &[&str] = &[
+        "orchestration",
+        "threads",
+        "projects",
+        "theme",
+        "environment",
+        "worktrees",
+        "devices",
+        "schedule",
+        "secrets",
+        "pull-requests",
+        "issues",
+        "ci",
+        "attachments",
+        "pending",
+    ];
+
+    fn patterns(groups: &[&str]) -> Vec<String> {
+        groups
+            .iter()
+            .flat_map(|g| group(g).unwrap_or_else(|| panic!("unknown group {g}")))
+            .map(|p| p.to_string())
+            .collect()
+    }
+
+    /// The deny list in ~/.claude/settings.json, plus disableWorkflows, plus
+    /// USER_GROUPS from `--trim-deny`.
     fn user_policy() -> Policy {
-        Policy::new(
-            [
-                "PowerShell",
-                "SendFeedback",
-                "ScheduleWakeup",
-                "ReportFindings",
-                "ListAgents",
-                "NotebookEdit",
-                "Cron*",
-                "RemoteTrigger",
-                "PushNotification",
-                "DesignSync",
-                "EnterPlanMode",
-                "ExitPlanMode",
-                "AskUserQuestion",
-                "Agent(claude-code-guide)",
-                "Agent(statusline-setup)",
-                "Agent(Plan)",
-                "Workflow",
-                "mcp__t3-code__orchestrator_capabilities",
-                "mcp__t3-code__delegate_task",
-                "mcp__t3-code__task_*",
-                "mcp__t3-code__create_threads",
-                "mcp__t3-code__t3_thread_*",
-                "mcp__t3-code__t3_project_*",
-                "mcp__t3-code__t3_theme_*",
-                "mcp__t3-code__t3_environment_*",
-                "mcp__t3-code__t3_worktree_*",
-                "mcp__t3-code__t3_workflow_*",
-                "mcp__t3-code__t3_queue",
-                "mcp__t3-code__device_*",
-                "mcp__t3-code__*schedule*",
-                "mcp__t3-code__request_secret",
-                "mcp__t3-code__*pull_request*",
-                "mcp__t3-code__*issue*",
-                "mcp__t3-code__ci_*",
-                "mcp__t3-code__t3_attachment_*",
-                "mcp__t3-code__t3_pending_request",
-            ]
-            .map(String::from)
-            .to_vec(),
-        )
+        let mut deny: Vec<String> = [
+            "PowerShell",
+            "SendFeedback",
+            "ScheduleWakeup",
+            "ReportFindings",
+            "ListAgents",
+            "NotebookEdit",
+            "Cron*",
+            "RemoteTrigger",
+            "PushNotification",
+            "DesignSync",
+            "EnterPlanMode",
+            "ExitPlanMode",
+            "AskUserQuestion",
+            "Agent(claude-code-guide)",
+            "Agent(statusline-setup)",
+            "Agent(Plan)",
+            "Workflow",
+        ]
+        .map(String::from)
+        .to_vec();
+        deny.extend(patterns(USER_GROUPS));
+        Policy::new(deny)
     }
 
     fn assert_has(out: &str, items: &[&str]) {
@@ -620,6 +695,7 @@ mod tests {
         "t3_thread_",
         "create_threads",
         "t3_environment_link",
+        "t3_mcp_server_update",
         "request_secret",
         "schedule_task",
         "A native type on another provider",
@@ -627,6 +703,7 @@ mod tests {
         "mention a thread by its",
         "Fix small review findings",
         "Start no replacement",
+        "Adding or changing an MCP server",
     ];
     const KEPT: &[&str] = &[
         "<runtime_info>",
@@ -659,9 +736,60 @@ mod tests {
 
     #[test]
     fn nothing_denied_changes_nothing() {
-        let (out, dropped) = filter(&Policy::new(vec![]), T3);
-        assert!(dropped.is_empty());
-        assert_eq!(out, T3);
+        for text in [T3, T3_OPTIONAL] {
+            let (out, dropped) = filter(&Policy::new(vec![]), text);
+            assert!(dropped.is_empty());
+            assert_eq!(out, text);
+        }
+    }
+
+    #[test]
+    fn optional_sections_go_with_their_tools() {
+        let mut deny = user_policy().patterns;
+        deny.extend(patterns(&["feedback"]));
+        let (out, _) = filter(&Policy::new(deny), T3_OPTIONAL);
+        assert_lacks(&out, DENIED_TOPICS);
+        assert_lacks(
+            &out,
+            &[
+                "t3_feedback",
+                "## T3 Code devices",
+                "device_",
+                "agent-device",
+                "simctl",
+            ],
+        );
+        assert_has(&out, KEPT);
+        assert_has(
+            &out,
+            &[
+                "<workspace_folders>",
+                "- docs (folder): /work/docs",
+                "</workspace_folders>",
+            ],
+        );
+        assert!(!out.contains("\n\n\n"));
+
+        let (out, _) = filter(&Policy::new(patterns(&["feedback"])), T3_OPTIONAL);
+        assert_lacks(&out, &["t3_feedback"]);
+        assert_has(
+            &out,
+            &[
+                "## T3 Code devices",
+                "`device_screenshot`",
+                "<pull_request_linking>",
+            ],
+        );
+
+        let (out, _) = filter(&Policy::new(patterns(&["devices"])), T3_OPTIONAL);
+        assert_lacks(
+            &out,
+            &["## T3 Code devices", "device_", "agent-device", "simctl"],
+        );
+        assert_has(
+            &out,
+            &["`t3_feedback` reports are wanted", "<workspace_folders>"],
+        );
     }
 
     #[test]
@@ -696,16 +824,13 @@ mod tests {
 
     #[test]
     fn denying_more_groups_removes_their_sections() {
-        let mut patterns = vec![
-            "mcp__t3-code__html_*".to_string(),
-            "mcp__t3-code__preview_*".to_string(),
-        ];
-        patterns.extend(user_policy().patterns);
-        let (out, _) = filter(&Policy::new(patterns), T3);
+        let mut deny = patterns(&["html", "preview"]);
+        deny.extend(user_policy().patterns);
+        let (out, _) = filter(&Policy::new(deny), T3);
         assert_lacks(&out, &["Visuals and preview", "html_render", "preview_*"]);
         assert_has(&out, &["### Background work you wait on", "`send_to_user`"]);
 
-        let (out, _) = filter(&Policy::new(vec!["mcp__t3-code__*".into()]), T3);
+        let (out, _) = filter(&Policy::new(patterns(&["t3"])), T3);
         assert_lacks(
             &out,
             &[
@@ -714,9 +839,40 @@ mod tests {
                 "send_to_user",
                 "html_render",
                 "t3_background_wait",
+                "t3_mcp_server_update",
             ],
         );
         assert_has(&out, &["<runtime_info>", "Claude `Agent`"]);
+    }
+
+    /// Catches a T3 update whose new tools no group removes.
+    #[test]
+    fn every_t3_tool_is_in_a_group() {
+        for tool in T3_TOOLS {
+            let name = format!("{T3_PREFIX}{tool}");
+            let grouped = GROUPS
+                .iter()
+                .filter(|(g, _)| *g != "t3")
+                .any(|(_, patterns)| patterns.iter().any(|p| glob(p, &name)));
+            assert!(grouped, "{tool} is in no group");
+        }
+    }
+
+    #[test]
+    fn new_tools_are_in_their_toolkit_groups() {
+        let covers = |g: &str, tool: &str| {
+            patterns(&[g])
+                .iter()
+                .any(|p| glob(p, &format!("{T3_PREFIX}{tool}")))
+        };
+        assert!(covers("environment", "t3_mcp_server_update"));
+        assert!(covers("environment", "t3_mcp_servers_read"));
+        assert!(covers("threads", "t3_submit_output"));
+        assert!(covers("threads", "t3_workflow"));
+        assert!(covers("threads", "t3_workflow_stop"));
+        assert!(covers("attachments", "t3_thread_send_attachments"));
+        assert!(covers("feedback", "t3_feedback"));
+        assert!(!covers("attachments", "t3_thread_send"));
     }
 
     #[test]
@@ -730,5 +886,13 @@ mod tests {
         assert!(glob("mcp__t3-code__*issue*", "mcp__t3-code__link_issue"));
         assert!(glob("Cron*", "CronCreate"));
         assert!(!glob("mcp__t3-code__ci_*", "mcp__t3-code__html_render"));
+        assert!(!glob(
+            "mcp__t3-code__t3_workflow_*",
+            "mcp__t3-code__t3_workflow"
+        ));
+        assert!(glob(
+            "mcp__t3-code__t3_workflow*",
+            "mcp__t3-code__t3_workflow"
+        ));
     }
 }

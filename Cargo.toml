@@ -1,6 +1,6 @@
 [package]
 name = "t3code-claude-trim"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Claude Code wrapper for T3 Code that removes the T3 tools you don't use and their system prompt instructions"
 license = "MIT"
